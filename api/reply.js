@@ -76,6 +76,9 @@ async function claude(system, user, maxTokens, deadline) {
       errors.push(model + " -> " + e.message);
     }
   }
+  if (errors.length && errors.every((e) => e.endsWith("-> 429"))) {
+    throw new Error("Aaj ki free limit khatam ho gayi. Kal subah 5:30 baje (IST) ke baad dobara try karo.");
+  }
   throw new Error("Sab models fail: " + errors.join(" | "));
 }
 
@@ -127,6 +130,7 @@ module.exports = async (req, res) => {
     res.status(200).json({ reply: reply.replace(/^["“]|["”]$/g, "") });
   } catch (e) {
     console.error(e);
-    res.status(500).json({ error: "Error: " + e.message });
+    const isLimit = e.message.startsWith("Aaj ki free limit");
+    res.status(isLimit ? 429 : 500).json({ error: isLimit ? e.message : "Error: " + e.message });
   }
 };
