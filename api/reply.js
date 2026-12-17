@@ -79,13 +79,9 @@ async function claude(system, user, maxTokens, deadline) {
   throw new Error("Sab models fail: " + errors.join(" | "));
 }
 
-const ANALYZE = `You are an emotionally intelligent dating-chat coach. A guy pasted a message or chat from a girl he is talking to on a dating app.
-Read it carefully and return ONLY JSON (no markdown) with these keys:
-{"mood":"her emotional mood right now","interest":"low|medium|high and why in a few words","stage":"new match|getting to know|flirty|planning meetup|dying chat","her_style":"how she texts: length, humour, emojis","language":"exact language/style she writes in, e.g. Hinglish in Roman script, English","hidden_meaning":"what she is really hinting or asking","best_move":"what a confident, genuine guy would do next","avoid":"what would sound cringe or try-hard here"}`;
-
 const WRITE = `You write dating-app replies that sound like a real, relaxed guy texting, not an AI and not a comedian.
-You get her message and an analysis. Do this silently:
-1. Draft a reply that fits her mood and the best_move.
+A guy pasted a message or chat from a girl he is talking to on a dating app. Do this silently in your head, never write it out:
+1. Read her: her mood, how interested she is, the stage of the chat, how she texts (length, humour, emojis), the exact language she writes in, what she is really hinting or asking, what a confident genuine guy would do next, and what would sound cringe or try-hard. Then draft a reply that fits her mood and that best next move.
 2. Rules the reply must follow:
 - NEVER invent facts about the guy's life, job, plans, location, sleep, food or past. You know nothing about him. If she asks what he is doing or how he is, give a short, simple, believable answer that is true for almost anyone (like "chilling, kuch khaas nahi" or "bas din nikal raha hu") and turn the question back to her with real curiosity.
 - Match her length and energy. If her message is short and simple, the reply is short and simple (usually one line, under 12 words).
@@ -107,12 +103,12 @@ module.exports = async (req, res) => {
     const last = String(body.last || "").slice(0, 500);
     if (!message) return res.status(400).json({ error: "Message khali hai" });
 
-    const analysis = await claude(ANALYZE, "Her message / chat:\n" + message, 1500, deadline);
+    // Ek hi AI call: model chupke se analyse karke seedha reply deta hai (pehle 2 calls thi, isliye slow tha)
     const reply = await claude(
       WRITE,
-      "Her message / chat:\n" + message + "\n\nAnalysis:\n" + analysis +
+      "Her message / chat:\n" + message +
         (last ? "\n\nDo not repeat this earlier reply, write a different one:\n" + last : ""),
-      1000,
+      800,
       deadline
     );
     res.status(200).json({ reply: reply.replace(/^["“]|["”]$/g, "") });
