@@ -1,11 +1,14 @@
 // Free models ki list: pehla model pehle try hoga, error aaye to agla.
+// Purane models (baidu/ernie, inclusionai/ling) OpenRouter se hata diye gaye the, isliye reply nahi aa raha tha.
 const MODELS = [
-  "baidu/ernie-5.5-flash-preview:free",
-  "inclusionai/ling-3.2-flash:free",
+  "google/gemma-4-31b-it:free",
+  "z-ai/glm-5.3:free",
+  "nvidia/nemotron-3.5-lightning:free",
+  "google/gemma-4-26b-a4b-it:free",
 ];
 
-const PER_MODEL_MS = 25000; // ek model ko itna time milega
-const TOTAL_MS = 55000; // poori request ki hard limit (Vercel 60s tak chalne deta hai)
+const PER_MODEL_MS = 20000; // ek model ko itna time milega
+const TOTAL_MS = 55000; // poori request ki hard limit (vercel.json maxDuration 60)
 
 async function callModel(model, system, user, maxTokens, timeoutMs, withReasoning) {
   const payload = {
@@ -48,6 +51,13 @@ async function claude(system, user, maxTokens, deadline) {
         }
         r = await callModel(model, system, user, maxTokens, t2, false);
       }
+      if (r.status === 401 || r.status === 402) {
+        throw new Error(
+          r.status === 401
+            ? "OPENROUTER_API_KEY galat ya expire hai"
+            : "OpenRouter credits/limit khatam hai"
+        );
+      }
       if (!r.ok) {
         errors.push(model + " -> " + r.status);
         continue;
@@ -62,6 +72,7 @@ async function claude(system, user, maxTokens, deadline) {
       if (text && text.trim()) return text.trim();
       errors.push(model + " -> empty");
     } catch (e) {
+      if (e.message.startsWith("OPENROUTER") || e.message.startsWith("OpenRouter")) throw e;
       errors.push(model + " -> " + e.message);
     }
   }
@@ -86,6 +97,9 @@ Return ONLY the final reply text. No quotes, no explanation.`;
 
 module.exports = async (req, res) => {
   if (req.method !== "POST") return res.status(405).json({ error: "POST only" });
+  if (!process.env.OPENROUTER_API_KEY) {
+    return res.status(500).json({ error: "OPENROUTER_API_KEY set nahi hai" });
+  }
   try {
     const deadline = Date.now() + TOTAL_MS;
     const body = typeof req.body === "string" ? JSON.parse(req.body) : req.body || {};
